@@ -1,6 +1,6 @@
 import dayjs, { Dayjs } from "dayjs";
 import Decimal from "decimal.js";
-import { random, sample } from "lodash";
+import { random, sample, sampleSize } from "lodash";
 import { randomUUID } from "node:crypto";
 import {
   Attributes,
@@ -18,6 +18,7 @@ import {
   AnchorDayReport,
   BalanceChangeLog,
   db,
+  dbPlace,
   Guild,
   GuildProfitReport,
   UserAssetsConsumable,
@@ -415,6 +416,53 @@ async function addByDate(date: Dayjs) {
     },
     { where: { uuid: config.uuid } },
   );
+
+  //添加开播记录
+  const anchors = sampleSize([18633, 29421, 30476, 30479, 32114], 2);
+  for (const anchor_id of anchors) {
+    const duration = random(900, 3600, false);
+    const [_, updated] = await dbPlace.query(
+      {
+        query: `
+      UPDATE guild_anchor_duration_report
+      SET duration = duration + ?, update_time = UNIX_TIMESTAMP()
+      WHERE
+        guild_id = ?
+        AND anchor_id = ?
+        AND type = ?
+        AND day_time = ?
+      `,
+        values: [duration, config.guild_id, anchor_id, 1, day_time],
+      },
+      {
+        type: QueryTypes.UPDATE,
+      },
+    );
+    if (!updated) {
+      await dbPlace.query(
+        {
+          query: `
+      INSERT INTO guild_anchor_duration_report
+      (guild_id, anchor_id, type, duration, year_time, month_time, day_time, update_time)
+      VALUES
+      (?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())
+      `,
+          values: [
+            config.guild_id,
+            anchor_id,
+            1,
+            duration,
+            year_time,
+            month_time,
+            day_time,
+          ],
+        },
+        {
+          type: QueryTypes.INSERT,
+        },
+      );
+    }
+  }
 
   console.log(
     `date=${date.format("YYYY-MM-DD")} week=${date.day()} ratio=${ratio.toString()} usable=${usable.toDecimalPlaces(2)} price=${giftPrice.toString()} diamonds=${diamonds.toString()}`,
